@@ -26,4 +26,4 @@ $$;
 
 REVOKE ALL ON FUNCTION refresh_latest_post_metrics() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION refresh_latest_post_metrics() TO etl_loader;
-GRANT SELECT ON mv_latest_post_metrics TO bi_reader;
+GRANT SELECT ON mv_latest_post_metrics TO bi_reader, etl_loader;
