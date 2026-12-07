@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Social Analytics (PostgreSQL)",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "social_analytics_test",
+      "Username": "analytics_admin",
+      "SSLMode": "prefer",
+      "PassFile": "/pgpass"
+    }
+  }
+}

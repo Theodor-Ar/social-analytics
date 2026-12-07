@@ -37,6 +37,7 @@ services:
     ports:
       - "${SUPERSET_PORT:-8088}:8088"
     volumes:
+      - ./superset/exports:/app/exports:ro
       - superset_home:/app/superset_home
       - ./superset/superset_config.py:/app/pythonpath/superset_config.py:ro
     command: ["/app/init_superset.sh"]
@@ -45,20 +46,30 @@ services:
 
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: social_analytics_pgadmin
-    restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@example.com}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
+      - postgres
     ports:
-      - "${PGADMIN_PORT:-5050}:80"
+      - "5050:80"
+    environment:
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: "False"
+      PGADMIN_DEFAULT_EMAIL: admin@local.dev
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGADMIN_REPLACE_SERVERS_ON_STARTUP: "True"
+      DB_HOST: postgres
+      DB_USER: analytics_admin
+      DB_PASSWORD: ${ANALYTICS_ADMIN_PASSWORD:-strong_admin_password}
     volumes:
-      - pgadmin_data:/var/lib/pgadmin
-    networks:
-      - analytics_net
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        mkdir -p /var/lib/pgadmin/storage/admin_local.dev
+        printf '%s:5432:*:%s:%s\n' "$$DB_HOST" "$$DB_USER" "$$DB_PASSWORD" > /var/lib/pgadmin/storage/admin_local.dev/pgpass
+        chmod 600 /var/lib/pgadmin/storage/admin_local.dev/pgpass
+        exec /entrypoint.sh
 
 volumes:
   postgres_data:
