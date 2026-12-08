@@ -1,38 +1,81 @@
 services:
-  db:
+  postgres:
     image: postgres:16-alpine
+    container_name: social_analytics_postgres
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: social_analytics
-      POSTGRES_USER: analytics_user
-      POSTGRES_PASSWORD: analytics_pass
+      POSTGRES_DB: ${POSTGRES_DB:-social_analytics_test}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U analytics_user -d social_analytics"]
-      interval: 3s
-      timeout: 3s
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-social_analytics_test}"]
+      interval: 5s
+      timeout: 5s
       retries: 10
+    networks:
+      - analytics_net
 
-  app:
-    build: .
-    image: theodorar/social-analytics:latest
+  superset:
+    build:
+      context: ./superset
+      dockerfile: Dockerfile
+    container_name: social_analytics_superset
+    restart: unless-stopped
     depends_on:
-      db:
+      postgres:
         condition: service_healthy
     environment:
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_NAME: social_analytics
-      DB_USER: analytics_user
-      DB_PASSWORD: analytics_pass
-      PGHOST: db
-      PGPORT: 5432
-      PGDATABASE: social_analytics
-      PGUSER: analytics_user
-      PGPASSWORD: analytics_pass
-      VK_TOKEN: ${VK_TOKEN:-}
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+      SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:-admin}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-admin}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@example.com}
+    ports:
+      - "${SUPERSET_PORT:-8088}:8088"
+    volumes:
+      - ./superset/exports:/app/exports:ro
+      - superset_home:/app/superset_home
+      - ./superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+    command: ["/app/init_superset.sh"]
+    networks:
+      - analytics_net
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    depends_on:
+      - postgres
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: "False"
+      PGADMIN_DEFAULT_EMAIL: admin@local.dev
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGADMIN_REPLACE_SERVERS_ON_STARTUP: "True"
+      DB_HOST: postgres
+      DB_USER: analytics_admin
+      DB_PASSWORD: ${ANALYTICS_ADMIN_PASSWORD:-strong_admin_password}
+    volumes:
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        mkdir -p /var/lib/pgadmin/storage/admin_local.dev
+        printf '%s:5432:*:%s:%s\n' "$$DB_HOST" "$$DB_USER" "$$DB_PASSWORD" > /var/lib/pgadmin/storage/admin_local.dev/pgpass
+        chmod 600 /var/lib/pgadmin/storage/admin_local.dev/pgpass
+        exec /entrypoint.sh
 
 volumes:
-  pg_data:
+  postgres_data:
+  superset_home:
+  pgadmin_data:
+
+networks:
+  analytics_net:
+    driver: bridge

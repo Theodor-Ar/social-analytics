@@ -1,0 +1,14 @@
+import os
+
+SECRET_KEY = os.environ.get("SUPERSET_SECRET_KEY", "change-me-in-env")
+SQLALCHEMY_DATABASE_URI = "sqlite:////app/superset_home/superset.db"
+
+SQLLAB_TIMEOUT = 120
+SUPERSET_WEBSERVER_TIMEOUT = 120
+WTF_CSRF_ENABLED = True
+ENABLE_PROXY_FIX = True
+
+FEATURE_FLAGS = {
+    "DASHBOARD_CROSS_FILTERS": True,
+    "ENABLE_TEMPLATE_PROCESSING": True,
+}
